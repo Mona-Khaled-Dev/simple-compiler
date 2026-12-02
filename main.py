@@ -1,5 +1,5 @@
 from phase1_lexer.lexer import tokenize
-from phase2_parser.rmd import right_most_derivation
+from phase2_parser.rmd import right_most_derivation, derivation_as_text
 
 
 def display_tokens(tokens):
@@ -28,8 +28,7 @@ def display_rmd(steps, syntax_errors):
         for error in syntax_errors:
             print(error)
     else:
-        for step in steps:
-            print(step)
+        print(derivation_as_text(steps))
         print("\nNo syntax errors.")
 
     print("-" * 65)

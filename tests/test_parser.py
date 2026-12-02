@@ -1,7 +1,7 @@
 import unittest
 
 from phase1_lexer.lexer import tokenize
-from phase2_parser.rmd import right_most_derivation
+from phase2_parser.rmd import right_most_derivation, derivation_as_text
 
 
 def parse_with_rmd(source):
@@ -14,13 +14,14 @@ class TestRightMostDerivation(unittest.TestCase):
     def test_empty_program(self):
         steps, rules_applied, errors = parse_with_rmd("")
         self.assertEqual(errors, [])
-        self.assertEqual(steps, ["program", "→ λ"])
+        self.assertEqual(derivation_as_text(steps), "program\n   ↓\nλ")
 
     def test_simple_function(self):
         steps, rules_applied, errors = parse_with_rmd("int main() { return 0; }")
         self.assertEqual(errors, [])
-        self.assertEqual(steps[0], "program")
-        self.assertEqual(steps[-1], "→ int main ( ) { return 0 ; }")
+        self.assertEqual(steps[0]["line"], "program")
+        self.assertEqual(steps[-1]["line"], "int main ( ) { return 0 ; }")
+        self.assertIsNone(steps[-1]["arrow_at"])
 
     def test_declarations_and_assignment(self):
         source = "int main() { int a, b; int c = 5; a = c + 2; return a; }"
@@ -46,6 +47,11 @@ class TestRightMostDerivation(unittest.TestCase):
         steps, rules_applied, errors = parse_with_rmd("int main() { return 0; }")
         self.assertEqual(rules_applied[0], ("program", ["function", "program"]))
         self.assertEqual(rules_applied[1], ("program", []))
+
+    def test_arrow_points_at_rightmost_non_terminal(self):
+        steps, rules_applied, errors = parse_with_rmd("int main() { return 0; }")
+        self.assertEqual(steps[1]["line"], "function program")
+        self.assertEqual(steps[1]["arrow_at"], 12)
 
     def test_missing_semicolon(self):
         source = "int main() {\n  int x = 5\n  return x;\n}"

@@ -3,139 +3,180 @@ import sys
 from phase2_parser.grammar import GRAMMAR_RULES, START_SYMBOL, is_non_terminal, token_to_grammar_symbol
 
 
-def make_search_state(token_symbols, check_right_end_first):
-    return {
-        "token_symbols": token_symbols,
-        "check_right_end_first": check_right_end_first,
-        "furthest_token_matched": 0,
-        "remembered_can_produce": {},
-        "remembered_splits": {},
-    }
-
-
-def can_produce(symbol, start, end, state):
+def fits(symbol, start, end, search):
+    # A terminal fits if it is exactly one token, and the same token
     if not is_non_terminal(symbol):
-        return end == start + 1 and state["token_symbols"][start] == symbol
+        if end == start + 1 and search["symbols"][start] == symbol:
+            if end > search["furthest"]:
+                search["furthest"] = end
+            return True
+        return False
 
+    # Each question is only worked out once, then its answer is saved
     question = (symbol, start, end)
-    if question not in state["remembered_can_produce"]:
-        answer = False
-        for alternative in GRAMMAR_RULES[symbol]:
-            if split_into_pieces(tuple(alternative), start, end, state) is not None:
-                answer = True
-                break
-        state["remembered_can_produce"][question] = answer
-    return state["remembered_can_produce"][question]
+
+    if question in search["saved_answers"]:
+        return search["saved_answers"][question]
+
+    # A non-terminal fits if one of its rules fits
+    answer = False
+
+    for rule in GRAMMAR_RULES[symbol]:
+        if split(rule, start, end, search) is not None:
+            answer = True
+            break
+
+    search["saved_answers"][question] = answer
+    return answer
 
 
-def split_into_pieces(symbols, start, end, state):
-    question = (symbols, start, end)
-    if question not in state["remembered_splits"]:
-        state["remembered_splits"][question] = try_to_split(symbols, start, end, state)
-    return state["remembered_splits"][question]
-
-
-def try_to_split(symbols, start, end, state):
-    if len(symbols) == 0:
+def split(rule, start, end, search):
+    # No symbols left: it worked only if no tokens are left either
+    if len(rule) == 0:
         if start == end:
             return []
         return None
 
-    first_symbol = symbols[0]
-    other_symbols = symbols[1:]
+    first_symbol = rule[0]
+    other_symbols = rule[1:]
 
-    last_symbol = symbols[-1]
-    if state["check_right_end_first"] and not is_non_terminal(last_symbol):
-        if end <= start:
-            return None
-        if state["token_symbols"][end - 1] != last_symbol:
-            return None
+    # Give the first symbol 0, 1, 2, ... tokens, and the other symbols the rest
+    for middle in range(start, end + 1):
+        if fits(first_symbol, start, middle, search):
+            other_pieces = split(other_symbols, middle, end, search)
 
-    if not is_non_terminal(first_symbol):
-        if start < end and state["token_symbols"][start] == first_symbol:
-            state["furthest_token_matched"] = max(state["furthest_token_matched"], start + 1)
-            remaining = split_into_pieces(other_symbols, start + 1, end, state)
-            if remaining is None:
-                return None
-            return [(first_symbol, start, start + 1)] + remaining
-        return None
+            if other_pieces is not None:
+                first_piece = {
+                    "symbol": first_symbol,
+                    "start": start,
+                    "end": middle
+                }
+                return [first_piece] + other_pieces
 
-    for piece_end in range(start, end + 1):
-        if can_produce(first_symbol, start, piece_end, state):
-            remaining = split_into_pieces(other_symbols, piece_end, end, state)
-            if remaining is not None:
-                return [(first_symbol, start, piece_end)] + remaining
     return None
 
 
 def right_most_derivation(tokens):
     sys.setrecursionlimit(20000)
-    token_count = len(tokens)
-    token_symbols = [token_to_grammar_symbol(token) for token in tokens]
-    state = make_search_state(token_symbols, True)
 
-    if not can_produce(START_SYMBOL, 0, token_count, state):
-        error_state = make_search_state(token_symbols, False)
-        can_produce(START_SYMBOL, 0, token_count, error_state)
-        message = syntax_error_message(tokens, error_state["furthest_token_matched"])
-        return [], [], [message]
+    # Every token written as a grammar symbol (IDENTIFIER becomes ID, CONSTANT becomes num)
+    symbols = []
 
-    symbol_list = [{"kind": "non_terminal", "name": START_SYMBOL, "start": 0, "end": token_count}]
-    steps = [symbol_list_as_text(symbol_list, tokens)]
+    for token in tokens:
+        symbols.append(token_to_grammar_symbol(token))
+
+    search = {
+        "symbols": symbols,
+        "furthest": 0,
+        "saved_answers": {}
+    }
+
+    steps = []
     rules_applied = []
 
+    # Check the whole token list first
+    if not fits(START_SYMBOL, 0, len(tokens), search):
+        error = syntax_error_message(tokens, search["furthest"])
+        return steps, rules_applied, [error]
+
+    # Start with the start symbol, which must become all the tokens
+    current_line = [{
+        "symbol": START_SYMBOL,
+        "start": 0,
+        "end": len(tokens)
+    }]
+
     while True:
-        rightmost_position = None
-        for position in range(len(symbol_list)):
-            if symbol_list[position]["kind"] == "non_terminal":
-                rightmost_position = position
-        if rightmost_position is None:
+        # Find the right-most non-terminal
+        rightmost = None
+
+        for position in range(len(current_line)):
+            if is_non_terminal(current_line[position]["symbol"]):
+                rightmost = position
+
+        # Only terminals are left, so the derivation is finished
+        if rightmost is None:
+            steps.append({
+                "line": line_as_text(current_line, tokens),
+                "arrow_at": None
+            })
             break
 
-        item = symbol_list[rightmost_position]
+        steps.append({
+            "line": line_as_text(current_line, tokens),
+            "arrow_at": arrow_column(current_line, tokens, rightmost)
+        })
 
-        pieces = None
-        chosen_alternative = None
-        for alternative in GRAMMAR_RULES[item["name"]]:
-            pieces = split_into_pieces(tuple(alternative), item["start"], item["end"], state)
-            if pieces is not None:
-                chosen_alternative = alternative
+        # Pick the rule that turns it into exactly its tokens
+        piece = current_line[rightmost]
+
+        for rule in GRAMMAR_RULES[piece["symbol"]]:
+            new_pieces = split(rule, piece["start"], piece["end"], search)
+
+            if new_pieces is not None:
                 break
 
-        new_items = []
-        for symbol, piece_start, piece_end in pieces:
-            if is_non_terminal(symbol):
-                new_items.append({"kind": "non_terminal", "name": symbol,
-                                  "start": piece_start, "end": piece_end})
-            else:
-                new_items.append({"kind": "terminal", "symbol": symbol,
-                                  "token_index": piece_start})
-        symbol_list[rightmost_position:rightmost_position + 1] = new_items
+        rules_applied.append((piece["symbol"], rule))
 
-        rules_applied.append((item["name"], chosen_alternative))
-        steps.append("→ " + symbol_list_as_text(symbol_list, tokens))
+        # Replace it with what it expands into
+        before = current_line[:rightmost]
+        after = current_line[rightmost + 1:]
+        current_line = before + new_pieces + after
 
-    derived_symbols = [item["symbol"] for item in symbol_list]
-    if derived_symbols != token_symbols:
-        return [], [], ["The derived string differs from the tokens"]
+    # Compare the final line with the tokens (count and type)
+    for position in range(len(current_line)):
+        if current_line[position]["symbol"] != symbols[position]:
+            return [], [], ["The derived string differs from the tokens"]
+
     return steps, rules_applied, []
 
 
-def symbol_list_as_text(symbol_list, tokens):
-    if len(symbol_list) == 0:
+def word(piece, tokens):
+    # Non-terminals show their name, terminals show the real text from the code
+    if is_non_terminal(piece["symbol"]):
+        return piece["symbol"]
+
+    return tokens[piece["start"]]["lexeme"]
+
+
+def line_as_text(current_line, tokens):
+    if len(current_line) == 0:
         return "λ"
+
     words = []
-    for item in symbol_list:
-        if item["kind"] == "non_terminal":
-            words.append(item["name"])
-        else:
-            words.append(tokens[item["token_index"]]["lexeme"])
+
+    for piece in current_line:
+        words.append(word(piece, tokens))
+
     return " ".join(words)
 
 
-def syntax_error_message(tokens, token_position):
-    if token_position >= len(tokens):
+def arrow_column(current_line, tokens, position):
+    # Count the characters before the word, then move to its middle
+    column = 0
+
+    for piece in current_line[:position]:
+        column += len(word(piece, tokens)) + 1
+
+    return column + len(word(current_line[position], tokens)) // 2
+
+
+def derivation_as_text(steps):
+    lines = []
+
+    for step in steps:
+        lines.append(step["line"])
+
+        if step["arrow_at"] is not None:
+            lines.append(" " * step["arrow_at"] + "↓")
+
+    return "\n".join(lines)
+
+
+def syntax_error_message(tokens, position):
+    if position >= len(tokens):
         return "Syntax error: unexpected end of input"
-    token = tokens[token_position]
-    return (f"Syntax error at line {token['line']}, column {token['col']}: "
-            f"unexpected '{token['lexeme']}'")
+
+    token = tokens[position]
+
+    return f"Syntax error at line {token['line']}, column {token['col']}: unexpected '{token['lexeme']}'"
