@@ -70,7 +70,7 @@ def tokenize(source):
                 errors.append(
                     f"Unsupported reserved word '{lexeme}' at line {start_line}, column {start_col}"
                 )
-                continue
+                token_type = "ERROR"
 
             else:
                 token_type = "IDENTIFIER"
@@ -85,12 +85,26 @@ def tokenize(source):
             continue
 
         # Recognizes integer constants
+
+
         if is_digit(current_char):
             start_index = index
 
             while index < len(source) and is_digit(source[index]):
                 index += 1
                 col += 1
+
+            if index < len(source) and is_letter(source[index]):
+                while index < len(source) and (
+                        is_letter(source[index]) or is_digit(source[index])):
+                    index += 1
+                    col += 1
+
+                bad_word = source[start_index:index]
+                errors.append(
+                    f"Invalid identifier '{bad_word}' at line {start_line}, column {start_col}"
+                )
+                continue
 
             lexeme = source[start_index:index]
 
