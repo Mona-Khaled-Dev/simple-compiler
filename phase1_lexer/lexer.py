@@ -29,13 +29,11 @@ def tokenize(source):
 
     while index < len(source):
         current_char = source[index]
-
         # Language ignores spaces, tabs, and carriage returns
-        if current_char == " " or current_char == "\t" or current_char == "\r":
+        if current_char in (" ", "\t", "\r"):
             index += 1
             col += 1
             continue
-
         # Moving to the next line resets the column
         if current_char == "\n":
             index += 1
@@ -49,11 +47,9 @@ def tokenize(source):
 
         if is_letter(current_char):
             start_index = index
-
             # The remaining identifier characters
             while index < len(source):
                 char = source[index]
-
                 if is_letter(char) or is_digit(char):
                     index += 1
                     col += 1
@@ -62,16 +58,22 @@ def tokenize(source):
 
             # Scanning all characters of the identifier
             lexeme = source[start_index:index]
+            lowered = lexeme.lower()
 
-            if lexeme in RESERVED_WORDS:
-                token_type = "RESERVED_WORD"
-
-            elif lexeme.lower() in UNSUPPORTED_RESERVED_WORDS:
+            if lowered in UNSUPPORTED_RESERVED_WORDS:
                 errors.append(
                     f"Unsupported reserved word '{lexeme}' at line {start_line}, column {start_col}"
                 )
-                token_type = "ERROR"
+                continue
 
+            elif lowered in RESERVED_WORDS:
+                if lexeme in RESERVED_WORDS:
+                    token_type = "RESERVED_WORD"
+                else:
+                    errors.append(
+                        f"Invalid uppercase reserved word '{lexeme}' at line {start_line}, column {start_col}"
+                    )
+                    continue
             else:
                 token_type = "IDENTIFIER"
 
@@ -81,19 +83,14 @@ def tokenize(source):
                 "line": start_line,
                 "col": start_col
             })
-
             continue
 
         # Recognizes integer constants
-
-
         if is_digit(current_char):
             start_index = index
-
             while index < len(source) and is_digit(source[index]):
                 index += 1
                 col += 1
-
             if index < len(source) and is_letter(source[index]):
                 while index < len(source) and (
                         is_letter(source[index]) or is_digit(source[index])):
@@ -114,7 +111,6 @@ def tokenize(source):
                 "line": start_line,
                 "col": start_col
             })
-
             continue
 
         # Recognizes operators
@@ -124,7 +120,7 @@ def tokenize(source):
             if source.startswith(operator, index):
                 operator_found = operator
                 break
-
+            
         if operator_found is not None:
             tokens.append({
                 "lexeme": operator_found,                
@@ -152,7 +148,7 @@ def tokenize(source):
 
         # If none of the rules match, report a lexical error
         errors.append(
-            f"Invalid character {current_char} at line {line}, column {col}"
+            f"Invalid character '{current_char}' at line {start_line}, column {start_col}"
         )
 
         # Move past the invalid character so the lexer can continue scanning the rest of the code
