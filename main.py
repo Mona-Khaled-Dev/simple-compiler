@@ -2,7 +2,6 @@ from phase1_lexer.lexer import tokenize
 from phase2_parser.parse_tree import parse, display_tree
 from phase2_parser.rmd import right_most_derivation, derivation_as_text
 
-
 def display_tokens(tokens):
     print("\nTOKEN TABLE")
     print("-" * 65)
@@ -87,4 +86,3 @@ else:
         elif choice == "2":   
             steps, rules_applied, syntax_errors = right_most_derivation(tokens)
             display_rmd(steps, syntax_errors)
-    
