@@ -1,5 +1,7 @@
 from phase1_lexer.lexer import tokenize
 from phase2_parser.parse_tree import parse, display_tree
+from phase2_parser.rmd import right_most_derivation, derivation_as_text
+
 
 def display_tokens(tokens):
     print("\nTOKEN TABLE")
@@ -22,6 +24,20 @@ source_code = []
 
 print("Enter your source code.")
 print("Type END on a separate line when finished.\n")
+
+def display_rmd(steps, syntax_errors):
+    print("\nRIGHT-MOST DERIVATION (RMD)")
+    print("-" * 65)
+
+    if syntax_errors:
+        print("SYNTAX ERRORS:")
+        for error in syntax_errors:
+            print(error)
+    else:
+        print(derivation_as_text(steps))
+        print("\nNo syntax errors.")
+
+    print("-" * 65)
 
 while True:
     line = input()
@@ -50,14 +66,25 @@ else:
     else:
         print("\nNo lexical errors.")
 
-        tree, errors = parse(tokens)
-        
-        if errors:
-         print("\nSYNTAX ERRORS:")
-         for error in errors:
-             print(error)
-        
-        else:
-            print("\nSyntax is valid.")
-            print("\nPARSE TREE:\n")  
-            display_tree(tree)
+        print("\nWhich parser do you want to use?")
+        print("1. Parse Tree")
+        print("2. Right-Most Derivation (RMD)")
+        print("3. LL Parser (Top-Down)")
+        choice = input("Enter 1, 2, or 3: ")
+
+        if choice == "1":
+            tree, errors = parse(tokens)
+            if errors:
+                print("\nSYNTAX ERRORS:")
+                for error in errors:
+                    print(error)
+
+            else:
+                print("\nSyntax is valid.")
+                print("\nPARSE TREE:\n")  
+                display_tree(tree)
+
+        elif choice == "2":   
+            steps, rules_applied, syntax_errors = right_most_derivation(tokens)
+            display_rmd(steps, syntax_errors)
+    
