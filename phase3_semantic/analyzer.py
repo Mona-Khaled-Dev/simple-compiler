@@ -1,6 +1,6 @@
 from phase3_semantic.symbol_table import (
     create_symbol_table, open_scope, close_scope, current_scope_name,
-    add_entry, find_entry
+    add_entry, find_entry, find_closed_entry
 )
 
 
@@ -9,10 +9,12 @@ def identifier_name(id_node):
 
 
 def report(state, id_node, message):
-    state["errors"].append(
-        f"Semantic error at line {id_node['line']}, column {id_node['col']}: "
-        f"'{identifier_name(id_node)}' {message}"
-    )
+    state["errors"].append({
+        "line": id_node["line"],
+        "col": id_node["col"],
+        "name": identifier_name(id_node),
+        "message": message
+    })
 
 
 def list_items(node, item_name, tail_name):
@@ -27,6 +29,12 @@ def list_items(node, item_name, tail_name):
     return items
 
 
+def plural(count, word):
+    if count == 1:
+        return f"1 {word}"
+    return f"{count} {word}s"
+
+
 # PASS 1: building the symbol table
 
 def declare(state, id_node, entry_type, parameter_count=None):
@@ -34,8 +42,7 @@ def declare(state, id_node, entry_type, parameter_count=None):
     entry = add_entry(state["table"], name, entry_type, parameter_count)
 
     if entry is None:
-        report(state, id_node,
-               f"is already declared in this scope ({current_scope_name(state['table'])})")
+        report(state, id_node, f"is declared twice in {current_scope_name(state['table'])}")
     else:
         id_node["entry"] = entry
 
@@ -50,7 +57,7 @@ def build_function(state, node):
     declare(state, function_id, "function", len(parameters))
 
     state["current_function"] = identifier_name(function_id)
-    state["block_count"] = 0
+    state["block_counts"] = {"if": 0, "for": 0}
     open_scope(state["table"], state["current_function"])
 
     for parameter in parameters:
@@ -71,10 +78,12 @@ def build_declaration(state, node):
 
 
 def build_block_statement(state, node):
+    kind = node["children"][0]["name"]
+
     for child in node["children"]:
         if child["name"] == "body":
-            state["block_count"] += 1
-            block_name = f"{state['current_function']}, block {state['block_count']} ({node['children'][0]['name']})"
+            state["block_counts"][kind] += 1
+            block_name = f"{state['current_function']} > {kind} block {state['block_counts'][kind]}"
             open_scope(state["table"], block_name)
             build(state, child)
             close_scope(state["table"])
@@ -83,12 +92,19 @@ def build_block_statement(state, node):
 
 
 def build_identifier_use(state, id_node):
-    entry = find_entry(state["table"], identifier_name(id_node))
+    name = identifier_name(id_node)
+    entry = find_entry(state["table"], name)
 
-    if entry is None:
-        report(state, id_node, "is undeclared (it must be declared before this point, in this block or an outer one)")
-    else:
+    if entry is not None:
         id_node["entry"] = entry
+        return
+
+    closed_entry = find_closed_entry(state["table"], name)
+
+    if closed_entry is None:
+        report(state, id_node, "is undeclared")
+    else:
+        report(state, id_node, f"is undeclared here (it only exists inside {closed_entry['scope']})")
 
 
 def build(state, node):
@@ -111,7 +127,7 @@ def check_assignment_target(state, node):
     target = node["children"][0]
 
     if "entry" in target and target["entry"]["type"] == "function":
-        report(state, target, "is a function, so it cannot be assigned to or changed")
+        report(state, target, "is a function, so it can't be assigned to")
     elif "entry" in target:
         target["type"] = "int"
 
@@ -130,12 +146,12 @@ def check_call(state, node):
         entry = function_id["entry"]
 
         if entry["type"] != "function":
-            report(state, function_id, "is an int variable, not a function, so it cannot be called")
+            report(state, function_id, "is a variable, not a function")
 
         elif len(arguments) != entry["parameter_count"]:
             report(state, function_id,
-                   f"expects {entry['parameter_count']} argument(s) "
-                   f"but was called with {len(arguments)}")
+                   f"needs {plural(entry['parameter_count'], 'argument')}, "
+                   f"but {len(arguments)} {'was' if len(arguments) == 1 else 'were'} given")
 
     node["type"] = "int"
 
@@ -145,7 +161,7 @@ def check_identifier_value(state, id_node):
         return
 
     if id_node["entry"]["type"] == "function":
-        report(state, id_node, "is a function, so it cannot be used as an int value (did you forget the ( )?)")
+        report(state, id_node, "is a function, so it needs ( ) to be called")
 
     id_node["type"] = "int"
 
@@ -179,7 +195,7 @@ def analyze(tree):
         "table": create_symbol_table(),
         "errors": [],
         "current_function": None,
-        "block_count": 0
+        "block_counts": {"if": 0, "for": 0}
     }
 
     open_scope(state["table"], "global")
@@ -187,26 +203,125 @@ def analyze(tree):
     build(state, tree)
     check(state, tree)
 
+    state["errors"].sort(key=lambda error: (error["line"], error["col"]))
+
     return state["table"], state["errors"]
 
 
-def display_annotated_tree(node, depth=0):
-    if node["name"] == "λ":
-        return
+# Displaying the results
 
-    text = "    " * depth + node["name"]
+def display_errors(errors, source_code):
+    source_lines = source_code.split("\n")
 
-    if node["name"] in ["ID", "num"]:
-        text = "    " * depth + f"{node['name']} '{node['children'][0]['lexeme']}'"
+    print(f"\nSEMANTIC ERRORS ({len(errors)})\n")
 
-    if "type" in node:
-        text += f"  ({node['type']})"
+    for number, error in enumerate(errors, start=1):
+        print(f"{number}) Line {error['line']}, column {error['col']}: '{error['name']}' {error['message']}")
 
-    if "entry" in node:
-        text += f"  -> symbol table: {node['entry']['identifier']} in {node['entry']['scope']}"
+        written_line = source_lines[error["line"] - 1].replace("\t", " ")
+        trimmed_line = written_line.lstrip()
+        spaces_removed = len(written_line) - len(trimmed_line)
 
-    print(text)
+        print("     " + trimmed_line)
+        print("     " + " " * (error["col"] - 1 - spaces_removed) + "^")
 
-    if node["name"] not in ["ID", "num"]:
-        for child in node["children"]:
-            display_annotated_tree(child, depth + 1)
+
+def code_text(node):
+    words = []
+
+    def collect(current_node):
+        if current_node["name"] in ["ID", "num"]:
+            words.append(current_node["children"][0]["lexeme"])
+        elif current_node["name"] != "λ" and current_node["children"] == []:
+            words.append(current_node["lexeme"])
+        else:
+            for child in current_node["children"]:
+                collect(child)
+
+    collect(node)
+
+    text = ""
+    for word in words:
+        if text == "" or word in [")", ",", "++", "--", "("] or text.endswith("("):
+            text += word
+        else:
+            text += " " + word
+
+    return text
+
+
+def statement_lines(body_node):
+    lines = []
+
+    while body_node["children"][0]["name"] != "λ":
+        statement = body_node["children"][0]["children"][0]
+        lines.append(describe_statement(statement))
+        body_node = body_node["children"][1]
+
+    return lines
+
+
+def describe_statement(statement):
+    name = statement["name"]
+    parts = statement["children"]
+
+    if name == "declaration":
+        if parts[2]["name"] == "=":
+            return (f"declare {identifier_name(parts[1])} = {code_text(parts[3])}   : {parts[3]['type']}", [])
+        names = [identifier_name(id_node) for id_node in list_items(parts[1], "ID", "idlisttail")]
+        return (f"declare {', '.join(names)}   : int", [])
+
+    if name == "assignment":
+        return (f"assign {code_text(statement)}   : {parts[2]['type']}", [])
+
+    if name in ["increment", "decrement"]:
+        return (f"{code_text(statement)}   : int", [])
+
+    if name == "call":
+        return (f"call {code_text(statement)}   : {statement['type']}", [])
+
+    if name == "return_stmt":
+        return (f"return {code_text(parts[1])}   : {parts[1]['type']}", [])
+
+    if name == "ifstmt":
+        return (f"if ({code_text(parts[2])})", statement_lines(parts[5]))
+
+    if name == "floop":
+        return (f"for ({code_text(parts[2])}; {code_text(parts[4])}; {code_text(parts[6])})",
+                statement_lines(parts[9]))
+
+
+def function_lines(tree):
+    lines = []
+    program_node = tree
+
+    while program_node["children"][0]["name"] == "function":
+        function_node = program_node["children"][0]
+        name = identifier_name(function_node["children"][1])
+        parameters = list_items(function_node["children"][3], "ID", "paramtail")
+        parameter_text = ", ".join("int " + identifier_name(parameter) for parameter in parameters)
+
+        lines.append((f"function {name}({parameter_text})   : returns int",
+                      statement_lines(function_node["children"][6])))
+
+        program_node = program_node["children"][1]
+
+    return lines
+
+
+def print_branches(lines, indent):
+    for position, (text, inner_lines) in enumerate(lines):
+        is_last = position == len(lines) - 1
+
+        if is_last:
+            print(indent + "└── " + text)
+            print_branches(inner_lines, indent + "    ")
+        else:
+            print(indent + "├── " + text)
+            print_branches(inner_lines, indent + "│   ")
+
+
+def display_annotated_tree(tree):
+    print("\nANNOTATED TREE\n")
+    print("program")
+    print_branches(function_lines(tree), "")

@@ -466,10 +466,10 @@ def display_tree(node):
     def get_label(current_node):
         return current_node["name"]
 
-    HORIZONTAL_GAP = 25   
-    VERTICAL_GAP = 60     
-    NODE_WIDTH = 60       
-    NODE_HEIGHT = 30      
+    HORIZONTAL_GAP = 60
+    VERTICAL_GAP = 60
+    NODE_WIDTH = 60
+    NODE_HEIGHT = 30
 
     positions = {}
     next_leaf_x = 0
@@ -557,8 +557,9 @@ def display_tree(node):
     bbox = canvas.bbox("all")
     if bbox:
         canvas.configure(scrollregion=(bbox[0] - 50, bbox[1] - 50, bbox[2] + 50, bbox[3] + 50))
-    
+
     canvas.xview_moveto(0)
     canvas.yview_moveto(0)
-
+    canvas.bind_all("<MouseWheel>", lambda event: canvas.yview_scroll(int(-event.delta / 120), "units"))
+    canvas.bind_all("<Shift-MouseWheel>", lambda event: canvas.xview_scroll(int(-event.delta / 120), "units"))
     window.mainloop()

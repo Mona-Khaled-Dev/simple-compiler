@@ -47,18 +47,33 @@ def find_entry(table, identifier):
     return None
 
 
-def display_symbol_table(table):
-    print("\nSYMBOL TABLE")
-    print("-" * 65)
-    print(f"{'Identifier':<15} {'Type':<20} {'Scope':<30}")
-    print("-" * 65)
+def find_closed_entry(table, identifier):
+    open_scope_names = [scope["name"] for scope in table["open_scopes"]]
 
     for entry in table["all_entries"]:
-        if entry["type"] == "function":
-            type_text = f"function ({entry['parameter_count']} params)"
-        else:
-            type_text = entry["type"]
+        if entry["identifier"] == identifier and entry["scope"] not in open_scope_names:
+            return entry
 
-        print(f"{entry['identifier']:<15} {type_text:<20} {entry['scope']:<30}")
+    return None
 
-    print("-" * 65)
+
+def display_symbol_table(table):
+    print("\nSYMBOL TABLE")
+
+    scope_names = []
+    for entry in table["all_entries"]:
+        if entry["scope"] not in scope_names:
+            scope_names.append(entry["scope"])
+
+    for scope_name in scope_names:
+        print("\n" + scope_name)
+
+        for entry in table["all_entries"]:
+            if entry["scope"] == scope_name:
+                if entry["type"] == "function":
+                    count = entry["parameter_count"]
+                    type_text = f"function, {count} param" if count == 1 else f"function, {count} params"
+                else:
+                    type_text = entry["type"]
+
+                print(f"    {entry['identifier']:<10} {type_text}")
