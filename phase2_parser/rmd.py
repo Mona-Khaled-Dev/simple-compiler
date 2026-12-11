@@ -180,3 +180,21 @@ def syntax_error_message(tokens, position):
     token = tokens[position]
 
     return f"Syntax error at line {token['line']}, column {token['col']}: unexpected '{token['lexeme']}'"
+def display_rmd_window(steps):
+    import tkinter as tk
+
+    window = tk.Tk()
+    window.title("Compiler - Right-Most Derivation")
+    window.geometry("1000x700")
+
+    horizontal_scrollbar = tk.Scrollbar(window, orient="horizontal")
+    horizontal_scrollbar.pack(side="bottom", fill="x")
+
+    text_box = tk.Text(window, font=("Courier New", 11), wrap="none",
+                       xscrollcommand=horizontal_scrollbar.set)
+    text_box.insert("1.0", derivation_as_text(steps))
+    text_box.configure(state="disabled")
+    text_box.pack(fill="both", expand=True)
+    horizontal_scrollbar.configure(command=text_box.xview)
+
+    window.mainloop()

@@ -1,6 +1,6 @@
 from phase1_lexer.lexer import tokenize
 from phase2_parser.parse_tree import parse, display_tree
-from phase2_parser.rmd import right_most_derivation, derivation_as_text
+from phase2_parser.rmd import right_most_derivation, derivation_as_text, display_rmd_window
 from phase3_semantic.analyzer import analyze, display_annotated_tree
 from phase3_semantic.symbol_table import display_symbol_table
 
@@ -60,7 +60,7 @@ def display_rmd(steps, syntax_errors):
 
 while True:
     line = input()
-    
+
     if line.strip() == "END":
         break
 
@@ -105,8 +105,9 @@ else:
                 display_tree(tree)
 
 
-        elif choice == "2":   
+        elif choice == "2":
             steps, rules_applied, syntax_errors = right_most_derivation(tokens)
             display_rmd(steps, syntax_errors)
             if not syntax_errors:
                 run_semantic_analysis(tokens)
+                display_rmd_window(steps)
