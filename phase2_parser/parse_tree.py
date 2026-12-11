@@ -54,6 +54,8 @@ def expect(parser, expected):
         return {
             "name": expected,
             "lexeme": None,
+            "line": token["line"],
+            "col": token["col"],
             "children": [{
                 "name": token["lexeme"],
                 "lexeme": token["lexeme"],

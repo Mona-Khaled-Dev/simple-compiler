@@ -1,6 +1,8 @@
 from phase1_lexer.lexer import tokenize
 from phase2_parser.parse_tree import parse, display_tree
 from phase2_parser.rmd import right_most_derivation, derivation_as_text
+from phase3_semantic.analyzer import analyze, display_annotated_tree
+from phase3_semantic.symbol_table import display_symbol_table
 
 def display_tokens(tokens):
     print("\nTOKEN TABLE")
@@ -17,6 +19,24 @@ def display_tokens(tokens):
         )
     print("-" * 65)
 
+def run_semantic_analysis(tokens):
+    tree, syntax_errors = parse(tokens)
+    symbol_table, semantic_errors = analyze(tree)
+
+    print("\nSEMANTIC ANALYSIS")
+    print("-" * 65)
+
+    if semantic_errors:
+        print("SEMANTIC ERRORS:")
+        for error in semantic_errors:
+            print(error)
+    else:
+        print("No semantic errors.")
+        display_symbol_table(symbol_table)
+        print("\nANNOTATED TREE:")
+        display_annotated_tree(tree)
+
+    print("-" * 65)
 tokens = []
 errors = []
 source_code = []
@@ -80,9 +100,13 @@ else:
 
             else:
                 print("\nSyntax is valid.")
-                print("\nPARSE TREE:\n")  
+                run_semantic_analysis(tokens)
+                print("\nPARSE TREE:\n")
                 display_tree(tree)
+
 
         elif choice == "2":   
             steps, rules_applied, syntax_errors = right_most_derivation(tokens)
             display_rmd(steps, syntax_errors)
+            if not syntax_errors:
+                run_semantic_analysis(tokens)
