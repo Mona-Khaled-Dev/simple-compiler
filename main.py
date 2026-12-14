@@ -7,7 +7,7 @@ from phase3_semantic.symbol_table import display_symbol_table
 from phase4_intermediate.intermediate_code import (
     generate_code, display_three_address_code, display_quadruples
 )
-
+from phase5_optimization.optimizer import optimize_and_report
 
 def display_tokens(tokens):
     print("\nTOKEN TABLE")
@@ -24,7 +24,6 @@ def display_tokens(tokens):
         )
     print("-" * 65)
 
-
 def run_semantic_analysis(tree, source_code):
     """Returns True when the program has no semantic errors."""
     symbol_table, semantic_errors = analyze(tree)
@@ -39,11 +38,9 @@ def run_semantic_analysis(tree, source_code):
 
     print("No semantic errors.")
     display_symbol_table(symbol_table)
-    print("\nANNOTATED TREE:")
     display_annotated_tree(tree)
     print("-" * 65)
     return True
-
 
 def run_code_generation(tree):
     print("\nINTERMEDIATE CODE GENERATION")
@@ -55,12 +52,23 @@ def run_code_generation(tree):
 
     print("-" * 65)
 
+    before, after = optimize_and_report(code)
+
+    print("\nOPTIMIZATION - BEFORE")
+    print("-" * 65)
+    display_three_address_code(before)
+    display_quadruples(before)
+
+    print("\nOPTIMIZATION - AFTER")
+    print("-" * 65)
+    display_three_address_code(after)
+    display_quadruples(after)
+    print("-" * 65)
 
 def run_back_end(tree, source_code):
     """Phase 3, then phase 4 only if phase 3 found no errors."""
     if run_semantic_analysis(tree, source_code):
         run_code_generation(tree)
-
 
 def display_rmd(steps, syntax_errors):
     print("\nRIGHT-MOST DERIVATION (RMD)")
@@ -75,7 +83,6 @@ def display_rmd(steps, syntax_errors):
         print("\nNo syntax errors.")
 
     print("-" * 65)
-
 
 tokens = []
 errors = []

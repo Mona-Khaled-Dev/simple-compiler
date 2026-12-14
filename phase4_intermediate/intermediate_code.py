@@ -313,9 +313,9 @@ def display_three_address_code(code):
 
 def display_quadruples(code):
     print("\nQUADRUPLES\n")
-    print(f"{'#':<4} {'op':<9} {'arg1':<10} {'arg2':<8} {'result':<8}")
-    print("-" * 42)
+    print(f"{'step':<9} {'op':<9} {'arg1':<10} {'arg2':<8} {'result':<8}")
+    print("-" * 50)
 
     for index, (op, arg1, arg2, result) in enumerate(code):
         shown = ["-" if value is None else str(value) for value in (arg1, arg2, result)]
-        print(f"{index:<4} {op:<9} {shown[0]:<10} {shown[1]:<8} {shown[2]:<8}")
+        print(f"{index:<9} {op:<9} {shown[0]:<10} {shown[1]:<8} {shown[2]:<8}")
