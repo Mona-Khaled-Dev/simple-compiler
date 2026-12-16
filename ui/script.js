@@ -33,6 +33,17 @@ document.querySelectorAll(".tab").forEach(button => {
     });
 });
 
+// Show only the tab of the parser chosen in the dropdown
+function updateParserTabs() {
+    document.querySelectorAll(".parser-tab").forEach(tab => {
+        tab.hidden = tab.dataset.parser !== parserSelect.value;
+    });
+    activateTab("tokens");
+    resetResults();   // old results belong to the previous parser
+}
+parserSelect.addEventListener("change", updateParserTabs);
+updateParserTabs();
+
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
@@ -54,16 +65,39 @@ function renderErrors(errors, emptyMessage) {
     }).join("")}</div>`;
 }
 
-function renderTree(node) {
-    if (!node) return '<div class="empty-state">No parse tree available.</div>';
-    const label = node.lexeme !== undefined
-        ? `${node.name}: ${node.lexeme}`
-        : node.name;
-    const detail = node.type ? ` <span class="tree-detail">[${escapeHtml(node.type)}]</span>` : "";
-    const children = (node.children || []).filter(child => child && child.name !== "λ");
-    return `<li><span class="tree-node">${escapeHtml(label)}</span>${detail}${
-        children.length ? `<ul>${children.map(renderTree).join("")}</ul>` : ""
-    }</li>`;
+// Draws the tree like display_tree() in parse_tree.py:
+// boxes joined by lines, green leaves, grey λ, each parent centred over its children.
+function drawTree(tree) {
+    if (!tree) return '<div class="empty-state">No parse tree available.</div>';
+    let nextLeafX = 80;
+    let deepestY = 0;
+
+    function placeNode(node, y) {
+        node.y = y;
+        deepestY = Math.max(deepestY, y);
+        if (node.children.length === 0) {
+            node.x = nextLeafX;
+            nextLeafX += 120;
+            return;
+        }
+        node.children.forEach(child => placeNode(child, y + 60));
+        node.x = (node.children[0].x + node.children[node.children.length - 1].x) / 2;
+    }
+
+    function drawNode(node) {
+        const width = Math.max(60, node.name.length * 9 + 15);
+        const kind = node.name === "λ" ? "lambda" : node.children.length === 0 ? "leaf" : "";   // colours are in style.css
+        const lines = node.children.map(child =>
+            `<line x1="${node.x}" y1="${node.y + 15}" x2="${child.x}" y2="${child.y - 15}"/>`
+        ).join("");
+        return `${lines}
+            <rect class="${kind}" x="${node.x - width / 2}" y="${node.y - 15}" width="${width}" height="30"/>
+            <text x="${node.x}" y="${node.y}" text-anchor="middle" dominant-baseline="central">${escapeHtml(node.name)}</text>
+            ${node.children.map(drawNode).join("")}`;
+    }
+
+    placeNode(tree, 50);
+    return `<svg width="${nextLeafX}" height="${deepestY + 70}">${drawNode(tree)}</svg>`;
 }
 
 function renderQuads(items) {
@@ -118,9 +152,7 @@ function showResult(data) {
         llSummaryEl.textContent = data.ll_summary || "";
     }
 
-    document.getElementById("treeOutput").innerHTML = data.parse_tree
-        ? `<ul>${renderTree(data.parse_tree)}</ul>`
-        : '<div class="empty-state">A parse tree is not available because syntax analysis did not pass.</div>';
+    document.getElementById("treeOutput").innerHTML = drawTree(data.parse_tree);
 
     document.getElementById("semanticOutput").innerHTML =
         renderErrors(data.semantic_errors, "No semantic errors.");
@@ -138,7 +170,9 @@ function showResult(data) {
         document.getElementById("syntaxOutput").innerHTML = `<div class="error-item">${escapeHtml(data.error)}</div>`;
     }
 
-    if (parserSelect.value === "ll" || parserSelect.value === "rmd") {
+    if (data.parse_tree) {
+        activateTab(parserSelect.value === "parse_tree" ? "tree" : parserSelect.value);
+    } else if (data.status === "syntax_error") {
         activateTab("syntax");
     }
 }

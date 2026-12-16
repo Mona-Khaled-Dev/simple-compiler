@@ -65,7 +65,10 @@
             <nav class="tabs" aria-label="Compiler result sections">
                 <button class="tab active" data-tab="tokens">Tokens</button>
                 <button class="tab" data-tab="syntax">Syntax</button>
-                <button class="tab" data-tab="tree">Parse Tree</button>
+                <!-- Parser tabs: only the one matching the dropdown is shown -->
+                <button class="tab parser-tab" data-tab="tree" data-parser="parse_tree">Parse Tree</button>
+                <button class="tab parser-tab" data-tab="rmd" data-parser="rmd">RMD</button>
+                <button class="tab parser-tab" data-tab="ll" data-parser="ll">LL Parser</button>
                 <button class="tab" data-tab="semantic">Semantic</button>
                 <button class="tab" data-tab="symbols">Symbol Table</button>
                 <button class="tab" data-tab="tac">3AC</button>
@@ -77,12 +80,16 @@
             </div>
             <div class="tab-content" id="tab-syntax">
                 <div id="syntaxOutput" class="empty-state">Syntax results will appear here.</div>
-                <pre id="derivationOutput" class="code-output"></pre>
-                <div id="llTraceOutput"></div>
-                <p id="llSummaryOutput" class="message"></p>
             </div>
             <div class="tab-content" id="tab-tree">
                 <div id="treeOutput" class="tree empty-state">Parse tree will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-rmd">
+                <pre id="derivationOutput" class="code-output"></pre>
+            </div>
+            <div class="tab-content" id="tab-ll">
+                <div id="llTraceOutput"></div>
+                <p id="llSummaryOutput" class="message"></p>
             </div>
             <div class="tab-content" id="tab-semantic">
                 <div id="semanticOutput" class="empty-state">Semantic results will appear here.</div>
@@ -104,4 +111,4 @@
 
     <script src="/static/script.js"></script>
 </body>
-</html>python app.p
+</html>
