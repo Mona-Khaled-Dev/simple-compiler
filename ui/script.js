@@ -44,6 +44,21 @@ function updateParserTabs() {
 parserSelect.addEventListener("change", updateParserTabs);
 updateParserTabs();
 
+// Pinch on a trackpad (or Ctrl + mouse wheel) over the tree zooms the tree, not the page
+let treeZoom = 1;
+function setTreeZoom(zoom) {
+    const tree = document.querySelector("#treeOutput svg");
+    if (!tree) return;
+    const fitZoom = (document.getElementById("treeOutput").clientWidth - 24) / tree.getAttribute("width");   // whole tree just fits
+    treeZoom = Math.min(Math.max(zoom, Math.min(fitZoom, 1)), 2);   // between "fits" and 200%
+    tree.style.zoom = treeZoom;
+}
+document.getElementById("treeOutput").addEventListener("wheel", event => {
+    if (!event.ctrlKey) return;   // a normal scroll still scrolls
+    event.preventDefault();
+    setTreeZoom(treeZoom * (event.deltaY < 0 ? 1.03 : 0.97));   // small steps: a pinch sends many of these
+}, { passive: false });
+
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
@@ -153,6 +168,7 @@ function showResult(data) {
     }
 
     document.getElementById("treeOutput").innerHTML = drawTree(data.parse_tree);
+    setTreeZoom(treeZoom);   // a new tree keeps the current zoom
 
     document.getElementById("semanticOutput").innerHTML =
         renderErrors(data.semantic_errors, "No semantic errors.");

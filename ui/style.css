@@ -105,7 +105,8 @@ h3 { font-size: 13px; margin: 5px 0 8px; color: #b9c6dc; }
     textarea { width: calc(100% - 30px); margin: 0 15px; }
 }
 /* Drawn parse tree, using the page's dark theme */
-.tree svg { background: #080f1e; border: 1px solid var(--border); border-radius: 8px; }
+.tree { background: #080f1e; border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: 560px; padding: 0 12px; }
+.tree svg { display: block; }
 .tree line { stroke: #4a5a7a; stroke-width: 1.5; }
 .tree rect { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; rx: 6px; }
 .tree rect.leaf { fill: #10302a; stroke: var(--green); }
