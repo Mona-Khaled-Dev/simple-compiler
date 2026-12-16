@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Compiler</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand-mark">SC</div>
+        <div>
+            <h1>Simple Compiler</h1>
+            <p>Lexical analysis · Syntax analysis · Semantic analysis · Optimization</p>
+        </div>
+        <span class="server-pill"><span class="dot"></span> Local compiler</span>
+    </header>
+
+    <main class="workspace">
+        <section class="editor-panel panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">SOURCE CODE</span>
+                    <h2>Code editor</h2>
+                </div>
+                <button id="clearBtn" class="button button-quiet" type="button">Clear</button>
+            </div>
+
+            <div class="editor-toolbar">
+                <label for="parserSelect">Parser</label>
+                <select id="parserSelect">
+                    <option value="parse_tree">Parse Tree</option>
+                    <option value="rmd">Right-Most Derivation</option>
+                    <option value="ll">LL Parser</option>
+                </select>
+                <span class="language-tag">C-like language</span>
+            </div>
+
+            <textarea id="sourceCode" spellcheck="false" placeholder="Write your program here...">int main() {
+    int x = 5;
+    int y = 10;
+    x = x + y;
+    return x;
+}</textarea>
+
+            <div class="editor-footer">
+                <span id="lineCount">1 line</span>
+                <button id="runBtn" class="button button-primary" type="button">
+                    <span>▶</span> Run Compiler
+                </button>
+            </div>
+        </section>
+
+        <section class="results-panel panel">
+            <div class="panel-heading results-heading">
+                <div>
+                    <span class="eyebrow">COMPILATION OUTPUT</span>
+                    <h2>Results</h2>
+                </div>
+                <span id="statusBadge" class="status-badge idle">Waiting to compile</span>
+            </div>
+
+            <div id="message" class="message">Run your program to see the compiler results.</div>
+
+            <nav class="tabs" aria-label="Compiler result sections">
+                <button class="tab active" data-tab="tokens">Tokens</button>
+                <button class="tab" data-tab="syntax">Syntax</button>
+                <button class="tab" data-tab="tree">Parse Tree</button>
+                <button class="tab" data-tab="semantic">Semantic</button>
+                <button class="tab" data-tab="symbols">Symbol Table</button>
+                <button class="tab" data-tab="tac">3AC</button>
+                <button class="tab" data-tab="optimizer">Optimizer</button>
+            </nav>
+
+            <div class="tab-content active" id="tab-tokens">
+                <div id="tokensOutput" class="empty-state">Tokens will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-syntax">
+                <div id="syntaxOutput" class="empty-state">Syntax results will appear here.</div>
+                <pre id="derivationOutput" class="code-output"></pre>
+                <div id="llTraceOutput"></div>
+                <p id="llSummaryOutput" class="message"></p>
+            </div>
+            <div class="tab-content" id="tab-tree">
+                <div id="treeOutput" class="tree empty-state">Parse tree will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-semantic">
+                <div id="semanticOutput" class="empty-state">Semantic results will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-symbols">
+                <div id="symbolsOutput" class="empty-state">The symbol table will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-tac">
+                <div id="tacOutput" class="empty-state">Three-address code will appear here.</div>
+            </div>
+            <div class="tab-content" id="tab-optimizer">
+                <h3>Before optimization</h3>
+                <div id="beforeOutput" class="empty-state">Original intermediate code will appear here.</div>
+                <h3>After optimization</h3>
+                <div id="afterOutput" class="empty-state">Optimized code will appear here.</div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>python app.p

@@ -19,7 +19,7 @@
 
 import sys
 
-from phase2_parser.grammar import  (
+from phase2_parser.grammar import (
     GRAMMAR_RULES, START_SYMBOL, is_non_terminal, token_to_grammar_symbol
 )
 
@@ -187,6 +187,68 @@ def parse(tokens):
         record_failure(state, end_position, "end of input")
 
     return None, [syntax_error(state)]
+
+
+def format_ll_slide_trace(tree, tokens, empty_symbol="δ"):
+    """
+    Build slide-style LL parser trace rows:
+      [{"stack": ..., "input": ..., "action": ...}, ...]
+    and a summary line matching the lecture slide format.
+    """
+    stack = [tree]
+    remaining_lexemes = [t["lexeme"] for t in tokens]
+    rows = []
+
+    def item_label(node):
+        if node["name"] == "λ":
+            return empty_symbol
+        if node["name"] in ("ID", "num"):
+            return node["children"][0]["lexeme"]
+        return node["name"]
+
+    while stack:
+        top = stack[0]
+        stack_str = " ".join(item_label(n) for n in stack)
+        input_str = (" ".join(remaining_lexemes) + " $").strip() if remaining_lexemes else "$"
+
+        if top["children"] and top["name"] not in ("ID", "num"):
+            children = top["children"]
+            rhs_str = " ".join(
+                empty_symbol if c["name"] == "λ" else c["name"]
+                for c in children
+            )
+            rows.append({
+                "stack": stack_str,
+                "input": input_str,
+                "action": f"Predict {top['name']} → {rhs_str}"
+            })
+            pushed = [c for c in children if c["name"] != "λ"]
+            stack = pushed + stack[1:]
+        else:
+            matched_text = remaining_lexemes[0] if remaining_lexemes else item_label(top)
+            if top["name"] in ("ID", "num"):
+                action_str = f"Match {top['name']} ({matched_text})"
+            else:
+                action_str = f"Match {matched_text}"
+            rows.append({
+                "stack": stack_str,
+                "input": input_str,
+                "action": action_str
+            })
+            stack = stack[1:]
+            remaining_lexemes = remaining_lexemes[1:]
+
+    rows.append({
+        "stack": "Empty",
+        "input": "$",
+        "action": "Accept"
+    })
+
+    summary = (
+        "Since all tokens of the input string are successfully scanned "
+        "and the stack is empty, the program is legal (Accept)."
+    )
+    return rows, summary
 
 
 # Displaying the results
