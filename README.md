@@ -19,7 +19,7 @@ The start symbol of Part B is `program`.
 ## Part A: Lexical rules (Phase 1, lexer)
 
 ```
-ID      → letter IDB
+ID      → letter IDB | _ IDB
 IDB     → letter IDB | digit IDB | λ
 num     → digit nums fraction
 nums    → digit nums | λ

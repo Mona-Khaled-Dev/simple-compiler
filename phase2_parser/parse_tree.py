@@ -73,8 +73,20 @@ def expect(parser, expected):
 
 # type -> int | float | double
 def expect_type(parser):
+    node = create_nonterminal_node("type")
+
     terminal = current_terminal(parser)
-    return expect(parser, terminal if terminal in TYPES else "int")
+    if terminal not in TYPES:
+        token = parser["tokens"][parser["index"]] if parser["index"] < len(parser["tokens"]) else None
+        if token:
+            raise ValueError(
+                f"Expected a type (int, float, double), but found "
+                f"'{token['lexeme']}' at line {token['line']}, column {token['col']}"
+            )
+        raise ValueError("Expected a type (int, float, double), but reached end of input")
+
+    node["children"].append(expect(parser, terminal))
+    return node
 
 # program -> function program | λ
 def parse_program(parser):
