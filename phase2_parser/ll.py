@@ -208,7 +208,7 @@ def format_ll_slide_trace(tree, tokens, empty_symbol="δ"):
 
     while stack:
         top = stack[0]
-        stack_str = " ".join(item_label(n) for n in stack)
+        stack_str = " ".join(item_label(n) for n in stack) + " $"   # $ marks the bottom of the stack
         input_str = (" ".join(remaining_lexemes) + " $").strip() if remaining_lexemes else "$"
 
         if top["children"] and top["name"] not in ("ID", "num"):
@@ -239,7 +239,7 @@ def format_ll_slide_trace(tree, tokens, empty_symbol="δ"):
             remaining_lexemes = remaining_lexemes[1:]
 
     rows.append({
-        "stack": "Empty",
+        "stack": "$",
         "input": "$",
         "action": "Accept"
     })
