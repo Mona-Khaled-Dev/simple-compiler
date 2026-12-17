@@ -76,19 +76,19 @@ def variable_name(state, id_node):
 def gen_expression(state, node, destination=None):
     # expression -> term etail and term -> operand ttail have the same shape:
     # the first part, then (operator, next part) pairs in the tail, worked out left to right
-    # (the parse-tree parser leaves out empty tails, the LL parser keeps them as λ)
     first = node["children"][0]
-    tail = node["children"][1] if len(node["children"]) > 1 else None
-    has_tail = tail is not None and tail["children"][0]["name"] != "λ"
-    place = gen_part(state, first, None if has_tail else destination)   # no tail: write straight into it
+    tail = node["children"][1]
+    first_destination = destination if tail["children"][0]["name"] == "λ" else None   # no tail: write straight into it
+    place = gen_expression(state, first, first_destination) if first["name"] == "term" else gen_operand(state, first)
 
-    while has_tail:
+    while tail["children"][0]["name"] != "λ":
         operator = tail["children"][0]["lexeme"]
-        right = gen_part(state, tail["children"][1])
-        tail = tail["children"][2] if len(tail["children"]) > 2 else None
-        has_tail = tail is not None and tail["children"][0]["name"] != "λ"
+        part = tail["children"][1]
+        right = gen_expression(state, part) if part["name"] == "term" else gen_operand(state, part)
+        tail = tail["children"][2]
 
-        result = destination if not has_tail and destination is not None else new_temp(state)
+        is_last = tail["children"][0]["name"] == "λ"
+        result = destination if is_last and destination is not None else new_temp(state)
         emit(state, operator, place, right, result)
         place = result
 
@@ -97,15 +97,6 @@ def gen_expression(state, node, destination=None):
         return destination
 
     return place
-
-
-def gen_part(state, node, destination=None):
-    # One part of an expression: a term, an operand, or (in the short tree) the number, name or call itself
-    if node["name"] == "term":
-        return gen_expression(state, node, destination)
-    if node["name"] != "operand":
-        node = {"children": [node]}
-    return gen_operand(state, node)
 
 
 def gen_operand(state, node):
