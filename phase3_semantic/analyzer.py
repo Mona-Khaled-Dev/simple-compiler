@@ -31,7 +31,7 @@ def list_items(node, item_name, tail_name):
 
 
 def declared_type(node):
-    # The type keyword's text; the LL tree wraps it in a "type" node
+    # The type keyword's text; both parsers wrap it in a "type" node
     return node["children"][0]["name"] if node["name"] == "type" else node["name"]
 
 
