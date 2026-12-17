@@ -115,6 +115,49 @@ function drawTree(tree) {
     return `<svg width="${nextLeafX}" height="${deepestY + 70}">${drawNode(tree)}</svg>`;
 }
 
+// Draws the RMD one line per step: an arrow (with the rule used) under the word being expanded,
+// a box around the words that replaced it, and highlights for non-terminals, keywords and numbers.
+function drawDerivation(text) {
+    if (!text) return "";
+    const steps = [];
+    for (const line of text.split("\n")) {
+        if (line.trim() === "↓") {
+            const step = steps[steps.length - 1];
+            step.expanded = step.text.slice(0, line.indexOf("↓")).split(" ").length - 1;   // which word the arrow is under
+        } else {
+            steps.push({ text: line, words: line.split(" ") });
+        }
+    }
+
+    // From the last line (all real code) backwards: a word is a non-terminal if it gets expanded later
+    for (let number = steps.length - 1; number >= 0; number--) {
+        const step = steps[number], next = steps[number + 1];
+        step.isNonTerminal = step.words.map((word, index) => !!next && (index === step.expanded ||
+            next.isNonTerminal[index < step.expanded ? index : index + next.words.length - step.words.length]));
+    }
+
+    return steps.map((step, number) => {
+        const next = steps[number + 1], previous = steps[number - 1];
+        const parts = step.words.map((word, index) => {
+            let kind = step.isNonTerminal[index] ? "rmd-nonterminal"
+                : ["int", "if", "for", "return"].includes(word) ? "rmd-keyword"
+                : /^[0-9]+$/.test(word) ? "rmd-number" : "";
+            let rule = "";
+            if (index === step.expanded) {
+                const replacement = next.words.slice(index, index + next.words.length - step.words.length + 1).join(" ") || "λ";
+                kind += " rmd-arrow";
+                rule = ` data-rule="${escapeHtml(word + " → " + replacement)}"`;
+            }
+            return `<span class="${kind}"${rule}>${escapeHtml(word)}</span>`;
+        });
+        if (previous) {   // box the words that replaced the word expanded on the line above
+            const start = previous.expanded, count = step.words.length - previous.words.length + 1;
+            parts.splice(start, count, `<span class="rmd-new">${parts.slice(start, start + count).join(" ") || "λ"}</span>`);
+        }
+        return `<div class="rmd-step"><span class="rmd-step-number">${number + 1}</span><span>${parts.join(" ")}</span></div>`;
+    }).join("");
+}
+
 function renderQuads(items) {
     return table(["#", "Operation", "Argument 1", "Argument 2", "Result", "3AC"], (items || []).map(q =>
         [q.step, q.op, q.arg1, q.arg2, q.result, q.text]
@@ -150,7 +193,7 @@ function showResult(data) {
     const syntaxErrors = data.syntax_errors || [];
     document.getElementById("syntaxOutput").innerHTML =
         renderErrors(syntaxErrors, "No syntax errors. The program passed syntax analysis.");
-    document.getElementById("derivationOutput").textContent = data.derivation || "";
+    document.getElementById("derivationOutput").innerHTML = drawDerivation(data.derivation);
 
     const llTraceEl = document.getElementById("llTraceOutput");
     if (llTraceEl) {

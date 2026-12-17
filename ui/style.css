@@ -112,3 +112,15 @@ h3 { font-size: 13px; margin: 5px 0 8px; color: #b9c6dc; }
 .tree rect.leaf { fill: #10302a; stroke: var(--green); }
 .tree rect.lambda { fill: #1a2236; stroke: var(--muted); }
 .tree text { fill: var(--text); font: 600 12px Consolas, monospace; }
+
+/* RMD: arrow + rule under the expanded word, box around the new words, highlights by kind */
+.rmd-legend { display: flex; gap: 14px; margin: 0 0 14px; font: 12px Consolas, monospace; }
+.rmd-step { display: flex; gap: 14px; padding-bottom: 22px; font: 13px/24px Consolas, monospace; white-space: nowrap; }
+.rmd-step-number { width: 20px; color: var(--muted); font-size: 11px; }
+.rmd-nonterminal, .rmd-keyword, .rmd-number { padding: 1px 3px; border-radius: 4px; }
+.rmd-nonterminal { background: #7b6cff59; }
+.rmd-keyword { background: #ff5fa04d; }
+.rmd-number { background: #ffb3474d; }
+.rmd-new { padding: 3px 4px; border: 1px solid #2f6b55; border-radius: 5px; }
+.rmd-arrow { position: relative; }
+.rmd-arrow::after { content: "↓  " attr(data-rule); position: absolute; left: calc(50% - 0.5ch); top: 22px; color: var(--accent); font-size: 11px; line-height: 20px; white-space: pre; }
