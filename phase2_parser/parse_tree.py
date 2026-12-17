@@ -338,12 +338,17 @@ def parse_operator(parser):
 
     return node
 
+# The tree stays short, as before: empty tails (λ) are left out, and a term or operand
+# with only one child is replaced by that child, so x = 5 gives expression -> num.
+
 # expression -> term etail
 def parse_expression(parser):
     node = create_nonterminal_node("expression")
 
     node["children"].append(parse_term(parser))
-    node["children"].append(parse_tail(parser, "etail", ["+", "-"], parse_term))
+    tail = parse_tail(parser, "etail", ["+", "-"], parse_term)
+    if tail is not None:
+        node["children"].append(tail)
 
     return node
 
@@ -351,27 +356,34 @@ def parse_expression(parser):
 def parse_term(parser):
     node = create_nonterminal_node("term")
 
-    node["children"].append(parse_operand(parser))
-    node["children"].append(parse_tail(parser, "ttail", ["*", "/", "%"], parse_operand))
+    node["children"].append(short_operand(parse_operand(parser)))
+    tail = parse_tail(parser, "ttail", ["*", "/", "%"], lambda parser: short_operand(parse_operand(parser)))
+    if tail is None:
+        return node["children"][0]
+    node["children"].append(tail)
 
     return node
 
 # etail -> + term etail | - term etail | λ
 # ttail -> * operand ttail | / operand ttail | % operand ttail | λ
 def parse_tail(parser, name, operators, parse_next):
-    node = create_nonterminal_node(name)
-
     operator = current_terminal(parser)
 
     if operator not in operators:
-        node["children"].append(create_nonterminal_node("λ"))
-        return node
+        return None
 
+    node = create_nonterminal_node(name)
     node["children"].append(expect(parser, operator))
     node["children"].append(parse_next(parser))
-    node["children"].append(parse_tail(parser, name, operators, parse_next))
+    tail = parse_tail(parser, name, operators, parse_next)
+    if tail is not None:
+        node["children"].append(tail)
 
     return node
+
+# An operand holding one thing (a number, a name or a call) is shown as that thing
+def short_operand(node):
+    return node["children"][0] if len(node["children"]) == 1 else node
 
 # operand -> num | ID | call | ( expression )
 def parse_operand(parser):

@@ -21,8 +21,9 @@ The start symbol of Part B is `program`.
 ```
 ID      → letter IDB
 IDB     → letter IDB | digit IDB | λ
-num     → digit nums
+num     → digit nums fraction
 nums    → digit nums | λ
+fraction → . digit nums | λ
 letter  → a | b | ... | z | A | B | ... | Z | _
 digit   → 0 | 1 | ... | 9
 ```

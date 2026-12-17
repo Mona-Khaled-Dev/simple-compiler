@@ -196,7 +196,11 @@ def check_identifier_value(state, id_node):
 
 def check_modulo(state, term_node):
     # % only works on int values, as in C
-    operands = [term_node["children"][0]] + list_items(term_node["children"][1], "operand", "ttail")
+    operands = [term_node["children"][0]]
+    tail = term_node["children"][1]
+    while tail is not None and tail["children"][0]["name"] != "λ":   # the short tree has no λ tails
+        operands.append(tail["children"][1])
+        tail = tail["children"][2] if len(tail["children"]) > 2 else None
     for operand in operands:
         if operand.get("type") != "int":
             report(state, first_value(operand), "Invalid operand",
