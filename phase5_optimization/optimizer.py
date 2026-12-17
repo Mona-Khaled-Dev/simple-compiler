@@ -12,7 +12,7 @@ Techniques implemented:
 BLOCK_END = {"label", "goto", "if_false", "func", "endfunc",
              "call", "return", "param", "param_in"}
 
-ARITH  = {"+", "-", "*", "/"}
+ARITH  = {"+", "-", "*", "/", "%"}
 RELOP  = {"<", ">", "<=", ">=", "==", "!="}
 # "=" is copy; "call", "param", "return", etc. handled specially
 
@@ -51,7 +51,9 @@ def fold_and_propagate(block):
             # fold if both operands are integer constants
             if is_int(l) and is_int(r):
                 try:
-                    val = eval(f"{int(l)}{op}{int(r)}")
+                    val = (int(int(l) / int(r)) if op == "/"                        # C-style: whole-number division
+                           else int(l) - int(r) * int(int(l) / int(r)) if op == "%"   # C-style remainder
+                           else int(eval(f"{int(l)}{op}{int(r)}")))   # int() turns True/False into 1/0
                     out.append(("=", str(val), None, res))
                     env[res] = str(val)
                     changed = True
@@ -137,14 +139,17 @@ def dead_code(function_quads, live_out):
     # definition and the end of the region without redefining it.
     live = set(live_out)
     kept_rev = []
+    used_anywhere = {q[1] for q in function_quads} | {q[2] for q in function_quads}
     for q in reversed(function_quads):
         op, a1, a2, res = q
         if op == "label":
             kept_rev.append(q)
+            live |= used_anywhere   # code can jump here, so anything read may still be needed
             continue
 
         if op == "goto":
             kept_rev.append(q)
+            live |= used_anywhere   # a jump can go back to code that reads these
             continue
 
         if op == "if_false":

@@ -1,14 +1,14 @@
 # Language rules
-RESERVED_WORDS = {"int", "for", "if", "return"}
+RESERVED_WORDS = {"int", "float", "double", "for", "if", "return"}
 
 UNSUPPORTED_RESERVED_WORDS = {
     "break", "case", "char", "const", "continue",
-    "default", "do", "double", "else", "enum",
-    "float", "long", "short", "sizeof", "static",
+    "default", "do", "else", "enum",
+    "long", "short", "sizeof", "static",
     "struct", "switch", "typedef", "void", "while" 
 }
 
-OPERATORS = ["++", "--", "<=", ">=", "==", "!=", "=", "+", "-", "*", "/", "<", ">"]
+OPERATORS = ["++", "--", "<=", ">=", "==", "!=", "=", "+", "-", "*", "/", "%", "<", ">"]
 
 PUNCTUATION = ["(", ")", "{", "}", ";", ","]
 
@@ -91,6 +91,13 @@ def tokenize(source):
             while index < len(source) and is_digit(source[index]):
                 index += 1
                 col += 1
+            # A decimal part, like the .14 in 3.14
+            if index + 1 < len(source) and source[index] == "." and is_digit(source[index + 1]):
+                index += 1
+                col += 1
+                while index < len(source) and is_digit(source[index]):
+                    index += 1
+                    col += 1
             if index < len(source) and is_letter(source[index]):
                 while index < len(source) and (
                         is_letter(source[index]) or is_digit(source[index])):

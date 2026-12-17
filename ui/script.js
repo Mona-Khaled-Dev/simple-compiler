@@ -12,6 +12,12 @@ function updateLineCount() {
 sourceCode.addEventListener("input", updateLineCount);
 updateLineCount();
 
+// Load a source file into the editor
+document.getElementById("fileInput").addEventListener("change", async event => {
+    sourceCode.value = await event.target.files[0].text();
+    updateLineCount();
+});
+
 clearBtn.addEventListener("click", () => {
     sourceCode.value = "";
     updateLineCount();
@@ -76,7 +82,7 @@ function renderErrors(errors, emptyMessage) {
     return `<div class="error-list">${errors.map(error => {
         if (typeof error === "string") return `<div class="error-item">${escapeHtml(error)}</div>`;
         const location = `Line ${error.line ?? "?"}, column ${error.col ?? "?"}`;
-        return `<div class="error-item"><strong>${escapeHtml(location)}</strong>: ${escapeHtml(error.name ?? "")} ${escapeHtml(error.message ?? "")}</div>`;
+        return `<div class="error-item"><strong>${escapeHtml(error.category ?? "")} · ${escapeHtml(location)}</strong>: ${escapeHtml(error.name ?? "")} ${escapeHtml(error.message ?? "")}</div>`;
     }).join("")}</div>`;
 }
 
@@ -140,8 +146,8 @@ function drawDerivation(text) {
         const next = steps[number + 1], previous = steps[number - 1];
         const parts = step.words.map((word, index) => {
             let kind = step.isNonTerminal[index] ? "rmd-nonterminal"
-                : ["int", "if", "for", "return"].includes(word) ? "rmd-keyword"
-                : /^[0-9]+$/.test(word) ? "rmd-number" : "";
+                : ["int", "float", "double", "if", "for", "return"].includes(word) ? "rmd-keyword"
+                : /^[0-9.]+$/.test(word) ? "rmd-number" : "";
             let rule = "";
             if (index === step.expanded) {
                 const replacement = next.words.slice(index, index + next.words.length - step.words.length + 1).join(" ") || "λ";

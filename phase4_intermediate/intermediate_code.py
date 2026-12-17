@@ -74,20 +74,25 @@ def variable_name(state, id_node):
 # If `destination` is given, the result is written straight into it.
 
 def gen_expression(state, node, destination=None):
-    child = node["children"][0]
-    name = child["name"]
+    # expression -> term etail and term -> operand ttail have the same shape:
+    # the first part, then (operator, next part) pairs in the tail, worked out left to right
+    first = node["children"][0]
+    tail = node["children"][1]
+    first_destination = destination if tail["children"][0]["name"] == "λ" else None   # no tail: write straight into it
+    place = gen_expression(state, first, first_destination) if first["name"] == "term" else gen_operand(state, first)
 
-    if name == "subexpression":
-        return gen_subexpression(state, child, destination)
-    if name == "call":
-        return gen_call(state, child, destination)
+    while tail["children"][0]["name"] != "λ":
+        operator = tail["children"][0]["lexeme"]
+        part = tail["children"][1]
+        right = gen_expression(state, part) if part["name"] == "term" else gen_operand(state, part)
+        tail = tail["children"][2]
 
-    if name == "ID":
-        place = variable_name(state, child)
-    else:  # num
-        place = child["children"][0]["lexeme"]
+        is_last = tail["children"][0]["name"] == "λ"
+        result = destination if is_last and destination is not None else new_temp(state)
+        emit(state, operator, place, right, result)
+        place = result
 
-    if destination is not None:
+    if destination is not None and place != destination:
         emit(state, "=", place, None, destination)
         return destination
 
@@ -98,21 +103,13 @@ def gen_operand(state, node):
     child = node["children"][0]
     name = child["name"]
 
+    if name == "(":
+        return gen_expression(state, node["children"][1])
     if name == "call":
         return gen_call(state, child)
     if name == "ID":
         return variable_name(state, child)
     return child["children"][0]["lexeme"]  # num
-
-
-def gen_subexpression(state, node, destination=None):
-    left = gen_operand(state, node["children"][0])
-    operator = node["children"][1]["children"][0]["lexeme"]
-    right = gen_operand(state, node["children"][2])
-
-    result = destination if destination is not None else new_temp(state)
-    emit(state, operator, left, right, result)
-    return result
 
 
 def gen_call(state, node, destination=None):

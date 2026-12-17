@@ -48,7 +48,7 @@ h1 { margin: 0; font-size: 19px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 20px 20px 15px; }
 .eyebrow { color: #9c91ff; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
 h2 { margin: 5px 0 0; font-size: 18px; }
-.button { border: 0; border-radius: 9px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.button { border: 0; border-radius: 9px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .button-primary { background: var(--accent); color: white; padding: 12px 17px; }
 .button-primary:hover { background: #7868f0; }
 .button-primary:disabled { opacity: .6; cursor: wait; }

@@ -1,3 +1,4 @@
+import sys
 from phase1_lexer.lexer import tokenize
 from phase2_parser.parse_tree import parse, display_tree
 from phase2_parser.rmd import right_most_derivation, derivation_as_text, display_rmd_window
@@ -88,16 +89,19 @@ tokens = []
 errors = []
 source_code = []
 
-print("Enter your source code.")
-print("Type END on a separate line when finished.\n")
+if len(sys.argv) > 1:   # python main.py program.txt reads the program from a file
+    source_code = open(sys.argv[1]).read().split("\n")
+else:
+    print("Enter your source code.")
+    print("Type END on a separate line when finished.\n")
 
-while True:
-    line = input()
+    while True:
+        line = input()
 
-    if line.strip() == "END":
-        break
+        if line.strip() == "END":
+            break
 
-    source_code.append(line)
+        source_code.append(line)
 
 source_code = "\n".join(source_code)
 

@@ -1,3 +1,5 @@
+TYPES = ["int", "float", "double"]
+
 # Converts lexer tokens into CFG terminals
 def get_terminal(token):
     if token["type"] == "IDENTIFIER":
@@ -64,10 +66,15 @@ def expect(parser, expected):
         }
     
     return {
-        "name": token["lexeme"] if expected not in ["int", "for", "if", "return"] else expected,
+        "name": token["lexeme"] if expected not in TYPES + ["for", "if", "return"] else expected,
         "lexeme": token["lexeme"],
         "children": []
     }
+
+# type -> int | float | double
+def expect_type(parser):
+    terminal = current_terminal(parser)
+    return expect(parser, terminal if terminal in TYPES else "int")
 
 # program -> function program | λ
 def parse_program(parser):
@@ -86,7 +93,7 @@ def parse_program(parser):
 def parse_function(parser):
     node = create_nonterminal_node("function")
 
-    node["children"].append(expect(parser, "int"))
+    node["children"].append(expect_type(parser))
     node["children"].append(expect(parser, "ID"))
     node["children"].append(expect(parser, "("))
     node["children"].append(parse_params(parser))
@@ -105,7 +112,7 @@ def parse_params(parser):
         node["children"].append(create_nonterminal_node("λ"))
         return node
 
-    node["children"].append(expect(parser, "int"))
+    node["children"].append(expect_type(parser))
     node["children"].append(expect(parser, "ID"))
     node["children"].append(parse_paramtail(parser))
 
@@ -120,7 +127,7 @@ def parse_paramtail(parser):
         return node
 
     node["children"].append(expect(parser, ","))
-    node["children"].append(expect(parser, "int"))
+    node["children"].append(expect_type(parser))
     node["children"].append(expect(parser, "ID"))
     node["children"].append(parse_paramtail(parser))
 
@@ -146,7 +153,7 @@ def parse_statement(parser):
 
     terminal = current_terminal(parser)
 
-    if terminal == "int":
+    if terminal in TYPES:
         node["children"].append(parse_declaration(parser))
 
     elif terminal == "ID":
@@ -193,7 +200,7 @@ def parse_statement(parser):
 def parse_declaration(parser):
     node = create_nonterminal_node("declaration")
 
-    node["children"].append(expect(parser, "int"))
+    node["children"].append(expect_type(parser))
 
     if peek_terminal(parser, 1) == "=":
         node["children"].append(expect(parser, "ID"))
@@ -331,30 +338,42 @@ def parse_operator(parser):
 
     return node
 
-# expression -> ID | num | subexpression | call
+# expression -> term etail
 def parse_expression(parser):
     node = create_nonterminal_node("expression")
 
-    first_operand = parse_operand(parser)
-
-    if current_terminal(parser) in ["+", "-", "*", "/"]:
-        subexpression = create_nonterminal_node("subexpression")
-
-        subexpression["children"].append(first_operand)
-        subexpression["children"].append(parse_arithop(parser))
-        subexpression["children"].append(parse_operand(parser))
-
-        node["children"].append(subexpression)
-
-    else:
-        node["children"].append(first_operand["children"][0])
+    node["children"].append(parse_term(parser))
+    node["children"].append(parse_tail(parser, "etail", ["+", "-"], parse_term))
 
     return node
 
-# subexpression -> operand arithop operand
-# The subexpression node is constructed inside parse_expression
+# term -> operand ttail
+def parse_term(parser):
+    node = create_nonterminal_node("term")
 
-# operand -> num | ID | call
+    node["children"].append(parse_operand(parser))
+    node["children"].append(parse_tail(parser, "ttail", ["*", "/", "%"], parse_operand))
+
+    return node
+
+# etail -> + term etail | - term etail | λ
+# ttail -> * operand ttail | / operand ttail | % operand ttail | λ
+def parse_tail(parser, name, operators, parse_next):
+    node = create_nonterminal_node(name)
+
+    operator = current_terminal(parser)
+
+    if operator not in operators:
+        node["children"].append(create_nonterminal_node("λ"))
+        return node
+
+    node["children"].append(expect(parser, operator))
+    node["children"].append(parse_next(parser))
+    node["children"].append(parse_tail(parser, name, operators, parse_next))
+
+    return node
+
+# operand -> num | ID | call | ( expression )
 def parse_operand(parser):
     node = create_nonterminal_node("operand")
 
@@ -369,21 +388,13 @@ def parse_operand(parser):
         else:
             node["children"].append(expect(parser, "ID"))
 
+    elif terminal == "(":
+        node["children"].append(expect(parser, "("))
+        node["children"].append(parse_expression(parser))
+        node["children"].append(expect(parser, ")"))
+
     else:
         raise ValueError("Expected an identifier, constant, or function call")
-
-    return node
-
-# arithop -> + | - | * | /
-def parse_arithop(parser):
-    node = create_nonterminal_node("arithop")
-
-    operator = current_terminal(parser)
-
-    if operator not in ["+", "-", "*", "/"]:
-        raise ValueError("Expected an arithmetic operator")
-
-    node["children"].append(expect(parser, operator))
 
     return node
 
@@ -457,7 +468,11 @@ def parse(tokens):
         return tree, []
 
     except ValueError as error:
-        return None, [str(error)]
+        message = str(error)
+        if "line" not in message and parser["index"] < len(tokens):   # add where the parser stopped
+            token = tokens[parser["index"]]
+            message += f" (found '{token['lexeme']}' at line {token['line']}, column {token['col']})"
+        return None, [message]
 
 def display_tree(node):
     import tkinter as tk

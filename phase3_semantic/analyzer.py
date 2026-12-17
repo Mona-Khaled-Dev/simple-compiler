@@ -8,8 +8,9 @@ def identifier_name(id_node):
     return id_node["children"][0]["lexeme"]
 
 
-def report(state, id_node, message):
+def report(state, id_node, category, message):
     state["errors"].append({
+        "category": category,
         "line": id_node["line"],
         "col": id_node["col"],
         "name": identifier_name(id_node),
@@ -29,6 +30,33 @@ def list_items(node, item_name, tail_name):
     return items
 
 
+def declared_type(node):
+    # The type keyword's text; the LL tree wraps it in a "type" node
+    return node["children"][0]["name"] if node["name"] == "type" else node["name"]
+
+
+def parameter_types(params_node):
+    # Each parameter's type is the child just before its ID
+    types = []
+    for position, child in enumerate(params_node["children"]):
+        if child["name"] == "ID":
+            types.append(declared_type(params_node["children"][position - 1]))
+        elif child["name"] == "paramtail":
+            types = types + parameter_types(child)
+    return types
+
+
+def first_value(node):
+    # The first ID or number inside a node, to point an error at
+    if node["name"] in ["ID", "num"]:
+        return node
+    for child in node["children"]:
+        found = first_value(child)
+        if found is not None:
+            return found
+    return None
+
+
 def plural(count, word):
     if count == 1:
         return f"1 {word}"
@@ -42,7 +70,7 @@ def declare(state, id_node, entry_type, parameter_count=None):
     entry = add_entry(state["table"], name, entry_type, parameter_count)
 
     if entry is None:
-        report(state, id_node, f"is declared twice in {current_scope_name(state['table'])}")
+        report(state, id_node, "Duplicate declaration", f"is declared twice in {current_scope_name(state['table'])}")
     else:
         id_node["entry"] = entry
 
@@ -60,8 +88,8 @@ def build_function(state, node):
     state["block_counts"] = {"if": 0, "for": 0}
     open_scope(state["table"], state["current_function"])
 
-    for parameter in parameters:
-        declare(state, parameter, "int")
+    for parameter, parameter_type in zip(parameters, parameter_types(params_node)):
+        declare(state, parameter, parameter_type)
 
     build(state, body_node)
     close_scope(state["table"])
@@ -70,11 +98,11 @@ def build_function(state, node):
 def build_declaration(state, node):
     if node["children"][2]["name"] == "=":
         build(state, node["children"][3])
-        declare(state, node["children"][1], "int")
+        declare(state, node["children"][1], declared_type(node["children"][0]))
     else:
         idlist_node = node["children"][1]
         for id_node in list_items(idlist_node, "ID", "idlisttail"):
-            declare(state, id_node, "int")
+            declare(state, id_node, declared_type(node["children"][0]))
 
 
 def build_block_statement(state, node):
@@ -102,9 +130,9 @@ def build_identifier_use(state, id_node):
     closed_entry = find_closed_entry(state["table"], name)
 
     if closed_entry is None:
-        report(state, id_node, "is undeclared")
+        report(state, id_node, "Undeclared variable", "is undeclared")
     else:
-        report(state, id_node, f"is undeclared here (it only exists inside {closed_entry['scope']})")
+        report(state, id_node, "Out of scope", f"is undeclared here (it only exists inside {closed_entry['scope']})")
 
 
 def build(state, node):
@@ -127,9 +155,9 @@ def check_assignment_target(state, node):
     target = node["children"][0]
 
     if "entry" in target and target["entry"]["type"] == "function":
-        report(state, target, "is a function, so it can't be assigned to")
+        report(state, target, "Invalid assignment", "is a function, so it can't be assigned to")
     elif "entry" in target:
-        target["type"] = "int"
+        target["type"] = target["entry"]["type"]
 
     for child in node["children"][1:]:
         check(state, child)
@@ -146,10 +174,10 @@ def check_call(state, node):
         entry = function_id["entry"]
 
         if entry["type"] != "function":
-            report(state, function_id, "is a variable, not a function")
+            report(state, function_id, "Invalid call", "is a variable, not a function")
 
         elif len(arguments) != entry["parameter_count"]:
-            report(state, function_id,
+            report(state, function_id, "Wrong number of arguments",
                    f"needs {plural(entry['parameter_count'], 'argument')}, "
                    f"but {len(arguments)} {'was' if len(arguments) == 1 else 'were'} given")
 
@@ -161,9 +189,18 @@ def check_identifier_value(state, id_node):
         return
 
     if id_node["entry"]["type"] == "function":
-        report(state, id_node, "is a function, so it needs ( ) to be called")
+        report(state, id_node, "Invalid use of function", "is a function, so it needs ( ) to be called")
 
-    id_node["type"] = "int"
+    id_node["type"] = "int" if id_node["entry"]["type"] == "function" else id_node["entry"]["type"]
+
+
+def check_modulo(state, term_node):
+    # % only works on int values, as in C
+    operands = [term_node["children"][0]] + list_items(term_node["children"][1], "operand", "ttail")
+    for operand in operands:
+        if operand.get("type") != "int":
+            report(state, first_value(operand), "Invalid operand",
+                   f"is a {operand.get('type')}, but % only works on int values")
 
 
 def check(state, node):
@@ -181,13 +218,20 @@ def check(state, node):
     elif name == "ID":
         check_identifier_value(state, node)
     elif name == "num":
-        node["type"] = "int"
+        node["type"] = "double" if "." in node["children"][0]["lexeme"] else "int"   # 3.14 is a double in C
     else:
         for child in node["children"]:
             check(state, child)
 
-        if name in ["expression", "subexpression", "operand", "condition"]:
+        if name == "condition":
             node["type"] = "int"
+        elif name in ["expression", "etail", "term", "ttail", "operand"]:
+            # double if any part is a double, else float if any part is a float, else int
+            types = [child.get("type") for child in node["children"]]
+            node["type"] = "double" if "double" in types else "float" if "float" in types else "int"
+
+        if name == "term" and list_items(node["children"][1], "%", "ttail"):
+            check_modulo(state, node)
 
 
 def analyze(tree):
@@ -216,7 +260,7 @@ def display_errors(errors, source_code):
     print(f"\nSEMANTIC ERRORS ({len(errors)})\n")
 
     for number, error in enumerate(errors, start=1):
-        print(f"{number}) Line {error['line']}, column {error['col']}: '{error['name']}' {error['message']}")
+        print(f"{number}) [{error['category']}] Line {error['line']}, column {error['col']}: '{error['name']}' {error['message']}")
 
         written_line = source_lines[error["line"] - 1].replace("\t", " ")
         trimmed_line = written_line.lstrip()
